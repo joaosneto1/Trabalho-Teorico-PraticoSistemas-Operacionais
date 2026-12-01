@@ -2,7 +2,8 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-public class Main {
+
+public class MemoriaVirtual {
     static final String REFS = "7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1";
     static final String BELADY = "1 2 3 4 1 2 5 1 2 3 4 5";
     static final String OPS = "A P1 200; A P2 300; A P3 100; A P4 250; A P5 150; L P2; L P4; A P6 100; A P7 120; A P8 260";
@@ -29,6 +30,8 @@ public class Main {
     static int num(String k, int padrao) {
         return Integer.parseInt(o.getOrDefault(k, "" + padrao).trim());
     }
+
+   
 
     static List<int[]> buracos(String[] m) { 
         List<int[]> l = new ArrayList<>();
@@ -95,7 +98,7 @@ public class Main {
         String[] dono = new String[nf];
         int[] pag = new int[nf];
         boolean[] sujo = new boolean[nf];
-        Map<String, int[]> tabela = new LinkedHashMap<>(); 
+        Map<String, int[]> tabela = new LinkedHashMap<>();
         Map<String, Integer> tam = new HashMap<>();
         int livres = nf, falhas = 0;
         System.out.println("\n===== ETAPA 2 - Paginação | " + nf + " frames | página = " + tp + " KB =====");
@@ -158,7 +161,8 @@ public class Main {
                 + " | endereço físico = " + frame + " x " + tp + " + " + end % tp + " = " + (frame * tp + end % tp));
     }
     
-    static int prox(String[] tk, int t, int pagina) {
+
+    static int prox(String[] tk, int t, int pagina) { 
         for (int k = t + 1; k < tk.length; k++) if (Integer.parseInt(tk[k].replaceAll("[wW]", "")) == pagina) return k;
         return tk.length;
     }
@@ -224,8 +228,6 @@ public class Main {
             simular(a, nf, refs, true);
         }
     }
-
-    /** Page faults de FIFO, LRU e Ótimo para de..ate frames (com poucos frames: thrashing). */
     static void varrer(String refs, int de, int ate) {
         System.out.println("\nSequência: " + refs);
         System.out.printf("%-7s %6s %6s %6s%n", "Frames", "FIFO", "LRU", "Ótimo");
