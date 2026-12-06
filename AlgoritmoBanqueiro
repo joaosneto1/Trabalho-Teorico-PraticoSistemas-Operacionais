@@ -1,0 +1,291 @@
+import java.util.Scanner;
+
+public class AlgoritmoBanqueiro {
+
+    static final int NP = 5;   
+    static final int NR = 3;   
+
+    static int[] total = {10, 5, 7};                   
+    static int[][] alocacao = new int[NP][NR];         
+    static int[][] maximo = new int[NP][NR];         
+    static int[][] necessidade = new int[NP][NR];    
+    static int[] disponivel = new int[NR];            
+
+
+    static void carregarExercicio() {
+        int[][] a = {{0, 1, 0}, {2, 0, 0}, {3, 0, 2}, {2, 1, 1}, {0, 0, 2}};
+        int[][] m = {{7, 5, 3}, {3, 2, 2}, {9, 0, 2}, {2, 2, 2}, {4, 3, 3}};
+        for (int i = 0; i < NP; i++) {
+            for (int j = 0; j < NR; j++) {
+                alocacao[i][j] = a[i][j];
+                maximo[i][j] = m[i][j];
+            }
+        }
+        recalcular();
+    }
+
+    static void recalcular() {
+        for (int j = 0; j < NR; j++) {
+            int soma = 0;
+            for (int i = 0; i < NP; i++) {
+                necessidade[i][j] = maximo[i][j] - alocacao[i][j];
+                soma = soma + alocacao[i][j];
+            }
+            disponivel[j] = total[j] - soma;
+        }
+    }
+
+    static boolean menorOuIgual(int[] a, int[] b) {
+        for (int j = 0; j < NR; j++) {
+            if (a[j] > b[j]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Transforma {3, 3, 2} em "3 3 2"
+    static String texto(int[] v) {
+        String s = "";
+        for (int j = 0; j < NR; j++) {
+            s = s + v[j];
+            if (j < NR - 1) {
+                s = s + " ";
+            }
+        }
+        return s;
+    }
+
+
+
+    static void mostrarEstado() {
+        System.out.println();
+        System.out.println("Total de recursos (A B C): " + texto(total));
+        System.out.println(String.format("%-9s %-14s %-14s %-14s", "Processo", "Alocação", "Máximo", "Necessidade"));
+        for (int i = 0; i < NP; i++) {
+            System.out.println(String.format("%-9s %-14s %-14s %-14s",
+                    "P" + i, texto(alocacao[i]), texto(maximo[i]), texto(necessidade[i])));
+        }
+        System.out.println("Disponível (A B C): " + texto(disponivel));
+    }
+
+
+
+    static boolean verificarSeguro(boolean mostrar) {
+        int[] trabalho = disponivel.clone();   
+        boolean[] terminou = new boolean[NP];
+        String sequencia = "";
+        int feitos = 0;
+        int inicio = 0;                        
+
+        if (mostrar) {
+            System.out.println(String.format("%-6s %-18s %-9s %-13s %-18s",
+                    "Passo", "Disponível antes", "Processo", "Necessidade", "Disponível depois"));
+        }
+
+        while (feitos < NP) {
+            int escolhido = -1;
+            for (int k = 0; k < NP; k++) {
+                int i = (inicio + k) % NP;
+                if (!terminou[i] && menorOuIgual(necessidade[i], trabalho)) {
+                    escolhido = i;
+                    break;
+                }
+            }
+
+            if (escolhido < 0) {
+                break;                          
+            }
+
+            String antes = texto(trabalho);
+            for (int j = 0; j < NR; j++) {
+                trabalho[j] = trabalho[j] + alocacao[escolhido][j];
+            }
+            terminou[escolhido] = true;
+            feitos++;
+            inicio = (escolhido + 1) % NP;
+
+            if (feitos > 1) {
+                sequencia = sequencia + " -> ";
+            }
+            sequencia = sequencia + "P" + escolhido;
+
+            if (mostrar) {
+                System.out.println(String.format("%-6d %-18s %-9s %-13s %-18s",
+                        feitos, antes, "P" + escolhido, texto(necessidade[escolhido]), texto(trabalho)));
+            }
+        }
+
+        boolean seguro = (feitos == NP);
+
+        if (mostrar) {
+            if (seguro) {
+                System.out.println("Sequência segura: " + sequencia);
+                System.out.println("Todos os processos conseguem terminar: o estado é SEGURO.");
+            } else {
+                String presos = "";
+                for (int i = 0; i < NP; i++) {
+                    if (!terminou[i]) {
+                        presos = presos + "P" + i + " ";
+                    }
+                }
+                System.out.println("Com " + texto(trabalho) + " disponível, nenhum destes consegue terminar: " + presos);
+                System.out.println("O estado é INSEGURO (o deadlock pode ocorrer).");
+            }
+        }
+        return seguro;
+    }
+
+ 
+    static void pedir(int p, int[] pedido) {
+        System.out.println();
+        System.out.println("P" + p + " pede (" + texto(pedido) + ")");
+
+        // 1) O pedido não pode passar do máximo que o processo declarou
+        if (!menorOuIgual(pedido, necessidade[p])) {
+            System.out.println("  Pedido <= Necessidade (" + texto(necessidade[p]) + ")? NÃO");
+            System.out.println("  -> ERRO: o processo pediu mais do que declarou que precisaria.");
+            return;
+        }
+        System.out.println("  Pedido <= Necessidade (" + texto(necessidade[p]) + ")? sim");
+
+        // 2) Precisa haver recursos livres
+        if (!menorOuIgual(pedido, disponivel)) {
+            System.out.println("  Pedido <= Disponível (" + texto(disponivel) + ")? NÃO");
+            System.out.println("  -> O processo ESPERA: não há recursos livres suficientes.");
+            return;
+        }
+        System.out.println("  Pedido <= Disponível (" + texto(disponivel) + ")? sim");
+
+
+        for (int j = 0; j < NR; j++) {
+            alocacao[p][j] = alocacao[p][j] + pedido[j];
+        }
+        recalcular();
+        System.out.println("  Se atendido: Disponível = " + texto(disponivel)
+                + " | Alocação de P" + p + " = " + texto(alocacao[p])
+                + " | Necessidade de P" + p + " = " + texto(necessidade[p]));
+
+        boolean seguro = verificarSeguro(true);
+
+        if (seguro) {
+            System.out.println("  -> PEDIDO CONCEDIDO: o estado continua seguro.");
+        } else {
+            // Desfaz a simulação
+            for (int j = 0; j < NR; j++) {
+                alocacao[p][j] = alocacao[p][j] - pedido[j];
+            }
+            recalcular();
+            System.out.println("  -> PEDIDO NEGADO: deixaria o sistema em estado inseguro. O processo espera.");
+        }
+    }
+
+   
+    static void executarTestes() {
+        carregarExercicio();
+        System.out.println();
+        System.out.println("=== Testes com os dados do exercício 3.4.2 ===");
+        pedir(1, new int[] {1, 0, 2});
+        pedir(4, new int[] {3, 3, 0});
+        pedir(0, new int[] {0, 2, 0});
+    }
+
+   
+
+    static int lerNumero(String texto) {
+        try {
+            return Integer.parseInt(texto.trim());
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+
+    static int[] converter(String texto) {
+        String[] partes = texto.trim().split("[,\\s]+");
+        if (partes.length != NR) {
+            return null;
+        }
+        int[] v = new int[NR];
+        try {
+            for (int j = 0; j < NR; j++) {
+                v[j] = Integer.parseInt(partes[j]);
+                if (v[j] < 0) {
+                    return null;
+                }
+            }
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        return v;
+    }
+
+    static void fazerPedido(Scanner teclado) {
+        System.out.print("Número do processo (0 a " + (NP - 1) + "): ");
+        int p = lerNumero(teclado.nextLine());
+        if (p < 0 || p >= NP) {
+            System.out.println("Processo inválido.");
+            return;
+        }
+
+        System.out.print("Pedido (" + NR + " números separados por espaço, ex.: 1 0 2): ");
+        int[] pedido = converter(teclado.nextLine());
+        if (pedido == null) {
+            System.out.println("Pedido inválido.");
+            return;
+        }
+
+        pedir(p, pedido);
+    }
+
+    public static void main(String[] args) {
+        Scanner teclado = new Scanner(System.in);
+        carregarExercicio();
+
+        System.out.println("=== Algoritmo do Banqueiro ===");
+
+        int opcao = -1;
+        while (opcao != 0) {
+            System.out.println();
+            System.out.println("1 - Mostrar o estado (Alocação, Máximo, Necessidade e Disponível)");
+            System.out.println("2 - Verificar se o estado é seguro");
+            System.out.println("3 - Fazer um pedido de recursos");
+            System.out.println("4 - Executar os 3 pedidos de teste do exercício");
+            System.out.println("5 - Voltar aos dados do exercício 3.4.2");
+            System.out.println("0 - Sair");
+            System.out.print("Escolha: ");
+            opcao = lerNumero(teclado.nextLine());
+
+            switch (opcao) {
+                case 1:
+                    mostrarEstado();
+                    break;
+
+                case 2:
+                    System.out.println();
+                    verificarSeguro(true);
+                    break;
+
+                case 3:
+                    fazerPedido(teclado);
+                    break;
+
+                case 4:
+                    executarTestes();
+                    break;
+
+                case 5:
+                    carregarExercicio();
+                    System.out.println("Dados do exercício 3.4.2 restaurados.");
+                    break;
+
+                case 0:
+                    System.out.println("Fim.");
+                    break;
+
+                default:
+                    System.out.println("Opção inválida.");
+            }
+        }
+    }
+}
