@@ -1,183 +1,290 @@
 import java.util.Scanner;
-import java.util.concurrent.Semaphore;
-import java.util.concurrent.atomic.AtomicIntegerArray;
-import java.util.concurrent.locks.ReentrantLock;
 
-public class SincronismoDeadlock {
+public class AlgoritmoBanqueiro {
 
-    static final int N = 5;
-    static final int PAUSA_MS = 100;
+    static final int NP = 5;   // número de processos (P0 a P4)
+    static final int NR = 3;   // número de tipos de recurso (A, B e C)
 
-    public static void main(String[] args) throws Exception {
-        Scanner in = new Scanner(System.in);
-        while (true) {
-            System.out.println("\n1 - Condição de corrida\n2 - Deadlock\n3 - Corrigido: garfos em ordem\n4 - Corrigido: semáforo garçom\n0 - Sair");
-            System.out.print("Opção: ");
-            int opcao = in.nextInt();
-            if (opcao == 0) break;
-            if (opcao == 1) {
-                corrida();
-            } else if (opcao == 2) {
-                filosofos(2, 30);
-            } else if (opcao == 3 || opcao == 4) {
-                System.out.print("Duração em segundos (ex.: 60): ");
-                filosofos(opcao, in.nextInt());
+    static int[] total = {10, 5, 7};                   // instâncias de A, B e C no sistema
+    static int[][] alocacao = new int[NP][NR];         // o que cada processo já possui
+    static int[][] maximo = new int[NP][NR];           // o máximo que cada processo pode pedir
+    static int[][] necessidade = new int[NP][NR];      // Máximo - Alocação
+    static int[] disponivel = new int[NR];             // Total - soma das Alocações
+
+
+
+    static void carregarExercicio() {
+        int[][] a = {{0, 1, 0}, {2, 0, 0}, {3, 0, 2}, {2, 1, 1}, {0, 0, 2}};
+        int[][] m = {{7, 5, 3}, {3, 2, 2}, {9, 0, 2}, {2, 2, 2}, {4, 3, 3}};
+        for (int i = 0; i < NP; i++) {
+            for (int j = 0; j < NR; j++) {
+                alocacao[i][j] = a[i][j];
+                maximo[i][j] = m[i][j];
             }
         }
+        recalcular();
     }
 
-    static int contador;
-    static final Object mutex = new Object();
 
-    static void corrida() throws Exception {
-        System.out.println("\nValor esperado: 2000000");
-        System.out.println("SEM mutex: " + contar(false) + "  (menor que o esperado = INCONSISTENTE)");
-        System.out.println("COM mutex: " + contar(true));
+    static void recalcular() {
+        for (int j = 0; j < NR; j++) {
+            int soma = 0;
+            for (int i = 0; i < NP; i++) {
+                necessidade[i][j] = maximo[i][j] - alocacao[i][j];
+                soma = soma + alocacao[i][j];
+            }
+            disponivel[j] = total[j] - soma;
+        }
+    }
+    static boolean menorOuIgual(int[] a, int[] b) {
+        for (int j = 0; j < NR; j++) {
+            if (a[j] > b[j]) {
+                return false;
+            }
+        }
+        return true;
     }
 
-    static int contar(boolean comMutex) throws Exception {
-        contador = 0;
-        Thread[] ts = new Thread[4];
-        for (int t = 0; t < 4; t++) {
-            ts[t] = new Thread(() -> {
-                for (int i = 1; i <= 500000; i++) {
-                    if (comMutex) {
-                        synchronized (mutex) { incrementar(i); }
-                    } else {
-                        incrementar(i);
+
+    static String texto(int[] v) {
+        String s = "";
+        for (int j = 0; j < NR; j++) {
+            s = s + v[j];
+            if (j < NR - 1) {
+                s = s + " ";
+            }
+        }
+        return s;
+    }
+
+  
+
+    static void mostrarEstado() {
+        System.out.println();
+        System.out.println("Total de recursos (A B C): " + texto(total));
+        System.out.println(String.format("%-9s %-14s %-14s %-14s", "Processo", "Alocação", "Máximo", "Necessidade"));
+        for (int i = 0; i < NP; i++) {
+            System.out.println(String.format("%-9s %-14s %-14s %-14s",
+                    "P" + i, texto(alocacao[i]), texto(maximo[i]), texto(necessidade[i])));
+        }
+        System.out.println("Disponível (A B C): " + texto(disponivel));
+    }
+    
+
+    static boolean verificarSeguro(boolean mostrar) {
+        int[] trabalho = disponivel.clone();   
+        boolean[] terminou = new boolean[NP];
+        String sequencia = "";
+        int feitos = 0;
+        int inicio = 0;                    
+
+        if (mostrar) {
+            System.out.println(String.format("%-6s %-18s %-9s %-13s %-18s",
+                    "Passo", "Disponível antes", "Processo", "Necessidade", "Disponível depois"));
+        }
+
+        while (feitos < NP) {
+   
+            int escolhido = -1;
+            for (int k = 0; k < NP; k++) {
+                int i = (inicio + k) % NP;
+                if (!terminou[i] && menorOuIgual(necessidade[i], trabalho)) {
+                    escolhido = i;
+                    break;
+                }
+            }
+
+            if (escolhido < 0) {
+                break;                 
+                
+            }
+
+
+            String antes = texto(trabalho);
+            for (int j = 0; j < NR; j++) {
+                trabalho[j] = trabalho[j] + alocacao[escolhido][j];
+            }
+            terminou[escolhido] = true;
+            feitos++;
+            inicio = (escolhido + 1) % NP;
+
+            if (feitos > 1) {
+                sequencia = sequencia + " -> ";
+            }
+            sequencia = sequencia + "P" + escolhido;
+
+            if (mostrar) {
+                System.out.println(String.format("%-6d %-18s %-9s %-13s %-18s",
+                        feitos, antes, "P" + escolhido, texto(necessidade[escolhido]), texto(trabalho)));
+            }
+        }
+
+        boolean seguro = (feitos == NP);
+
+        if (mostrar) {
+            if (seguro) {
+                System.out.println("Sequência segura: " + sequencia);
+                System.out.println("Todos os processos conseguem terminar: o estado é SEGURO.");
+            } else {
+                String presos = "";
+                for (int i = 0; i < NP; i++) {
+                    if (!terminou[i]) {
+                        presos = presos + "P" + i + " ";
                     }
                 }
-            });
-            ts[t].start();
-        }
-        for (Thread t : ts) t.join();
-        return contador;
-    }
-
-    static void incrementar(int i) {
-        int lido = contador;
-        if (i % 1000 == 0) Thread.yield();
-        contador = lido + 1;
-    }
-
-        static class Mesa {
-        ReentrantLock[] garfo = new ReentrantLock[N];
-        AtomicIntegerArray dono = new AtomicIntegerArray(N);
-        AtomicIntegerArray espera = new AtomicIntegerArray(N);
-        AtomicIntegerArray refeicoes = new AtomicIntegerArray(N);
-        Semaphore garcom = new Semaphore(N - 1);
-        int totalMutex = 0;
-        volatile boolean fim = false;
-
-        Mesa() {
-            for (int i = 0; i < N; i++) {
-                garfo[i] = new ReentrantLock(true);
-                dono.set(i, -1);
-                espera.set(i, -1);
+                System.out.println("Com " + texto(trabalho) + " disponível, nenhum destes consegue terminar: " + presos);
+                System.out.println("O estado é INSEGURO (o deadlock pode ocorrer).");
             }
         }
-
-        void pegar(int id, int f) {
-            espera.set(id, f);
-            garfo[f].lock();
-            espera.set(id, -1);
-            dono.set(f, id);
-        }
-
-        void soltar(int f) {
-            dono.set(f, -1);
-            garfo[f].unlock();
-        }
-
-        synchronized void somarTotal() { totalMutex++; }
-
-        int soma() {
-            int s = 0;
-            for (int i = 0; i < N; i++) s += refeicoes.get(i);
-            return s;
-        }
+        return seguro;
     }
+    
+    static void pedir(int p, int[] pedido) {
+        System.out.println();
+        System.out.println("P" + p + " pede (" + texto(pedido) + ")");
 
-    static void filosofos(int modo, int segundos) throws Exception {
-        Mesa m = new Mesa();
-        for (int i = 0; i < N; i++) {
-            int id = i;
-            Thread t = new Thread(() -> filosofo(m, id, modo));
-            t.setDaemon(true);
-            t.start();
-        }
-
-        int ultimo = 0, parado = 0;
-        for (int s = 1; s <= segundos; s++) {
-            Thread.sleep(1000);
-            int total = m.soma();
-            parado = (total == ultimo) ? parado + 1 : 0;
-            ultimo = total;
-
-            if (parado >= 3) {
-                mostrarDeadlock(m);
-                m.fim = true;
-                return;
-            }
-            if (modo != 2 && s % 5 == 0) estatistica(m, "[" + s + " s]");
-        }
-        m.fim = true;
-        if (modo == 2) {
-            System.out.println("O deadlock não ocorreu nesta execução.");
+        if (!menorOuIgual(pedido, necessidade[p])) {
+            System.out.println("  Pedido <= Necessidade (" + texto(necessidade[p]) + ")? NÃO");
+            System.out.println("  -> ERRO: o processo pediu mais do que declarou que precisaria.");
             return;
         }
-        if (segundos % 5 != 0) estatistica(m, "[" + segundos + " s]");
-        int s = m.soma();
-        System.out.println("\nSoma das refeições individuais: " + s);
-        System.out.println("Contador protegido por mutex:   " + m.totalMutex);
-        System.out.println("Totais batem: " + (s == m.totalMutex ? "sim" : "NÃO"));
-        String fome = "";
-        for (int i = 0; i < N; i++) if (m.refeicoes.get(i) == 0) fome += "F" + i + " ";
-        System.out.println("Starvation: " + (fome.isEmpty() ? "nenhum" : fome));
-        System.out.println("Deadlock: não ocorreu");
-    }
+        System.out.println("  Pedido <= Necessidade (" + texto(necessidade[p]) + ")? sim");
 
-    static void filosofo(Mesa m, int id, int modo) {
-        int primeiro = id, segundo = (id + 1) % N;
-        if (modo == 3) {
-            primeiro = Math.min(id, (id + 1) % N);
-            segundo = Math.max(id, (id + 1) % N);
+        if (!menorOuIgual(pedido, disponivel)) {
+            System.out.println("  Pedido <= Disponível (" + texto(disponivel) + ")? NÃO");
+            System.out.println("  -> O processo ESPERA: não há recursos livres suficientes.");
+            return;
         }
-        try {
-            while (!m.fim) {
-                Thread.sleep(10);
-                if (modo == 4) m.garcom.acquire();
-                m.pegar(id, primeiro);
-                Thread.sleep(PAUSA_MS);
-                m.pegar(id, segundo);
+        System.out.println("  Pedido <= Disponível (" + texto(disponivel) + ")? sim");
 
-                Thread.sleep(20);
-                m.refeicoes.incrementAndGet(id);
-                m.somarTotal();
+        for (int j = 0; j < NR; j++) {
+            alocacao[p][j] = alocacao[p][j] + pedido[j];
+        }
+        recalcular();
+        System.out.println("  Se atendido: Disponível = " + texto(disponivel)
+                + " | Alocação de P" + p + " = " + texto(alocacao[p])
+                + " | Necessidade de P" + p + " = " + texto(necessidade[p]));
 
-                m.soltar(segundo);
-                m.soltar(primeiro);
-                if (modo == 4) m.garcom.release();
+        boolean seguro = verificarSeguro(true);
+
+        if (seguro) {
+            System.out.println("  -> PEDIDO CONCEDIDO: o estado continua seguro.");
+        } else {
+            // Desfaz a simulação
+            for (int j = 0; j < NR; j++) {
+                alocacao[p][j] = alocacao[p][j] - pedido[j];
             }
-        } catch (InterruptedException e) {
+            recalcular();
+            System.out.println("  -> PEDIDO NEGADO: deixaria o sistema em estado inseguro. O processo espera.");
         }
     }
 
-    static void estatistica(Mesa m, String rotulo) {
-        String linha = rotulo + " refeições: ";
-        for (int i = 0; i < N; i++) linha += "F" + i + "=" + m.refeicoes.get(i) + " ";
-        System.out.println(linha + "| total=" + m.soma());
+    static void executarTestes() {
+        carregarExercicio();
+        System.out.println();
+        System.out.println("=== Testes com os dados do exercício 3.4.2 ===");
+        pedir(1, new int[] {1, 0, 2});   // concedido
+        pedir(4, new int[] {3, 3, 0});   // espera: não há recursos livres
+        pedir(0, new int[] {0, 2, 0});   // negado: estado inseguro
     }
 
-    static void mostrarDeadlock(Mesa m) {
-        System.out.println("\n*** DEADLOCK DETECTADO: ninguém comeu nos últimos 3 s ***");
-        for (int f = 0; f < N; f++) {
-            String linha = "Garfo " + f + ": seguro pelo filósofo " + m.dono.get(f);
-            for (int i = 0; i < N; i++) if (m.espera.get(i) == f) linha += "; filósofo " + i + " espera por ele";
-            System.out.println(linha);
+
+
+    static int lerNumero(String texto) {
+        try {
+            return Integer.parseInt(texto.trim());
+        } catch (NumberFormatException e) {
+            return -1;
         }
-        for (int i = 0; i < N; i++)
-            System.out.println("Filósofo " + i + ": segura o garfo " + i + " e espera o garfo " + m.espera.get(i));
-        System.out.println("Espera circular: F0 -> F1 -> F2 -> F3 -> F4 -> F0");
+    }
+
+    static int[] converter(String texto) {
+        String[] partes = texto.trim().split("[,\\s]+");
+        if (partes.length != NR) {
+            return null;
+        }
+        int[] v = new int[NR];
+        try {
+            for (int j = 0; j < NR; j++) {
+                v[j] = Integer.parseInt(partes[j]);
+                if (v[j] < 0) {
+                    return null;
+                }
+            }
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        return v;
+    }
+
+    static void fazerPedido(Scanner teclado) {
+        System.out.print("Número do processo (0 a " + (NP - 1) + "): ");
+        int p = lerNumero(teclado.nextLine());
+        if (p < 0 || p >= NP) {
+            System.out.println("Processo inválido.");
+            return;
+        }
+
+        System.out.print("Pedido (" + NR + " números separados por espaço, ex.: 1 0 2): ");
+        int[] pedido = converter(teclado.nextLine());
+        if (pedido == null) {
+            System.out.println("Pedido inválido.");
+            return;
+        }
+
+        pedir(p, pedido);
+    }
+
+
+
+    public static void main(String[] args) {
+        Scanner teclado = new Scanner(System.in);
+        carregarExercicio();
+
+        System.out.println("=== Algoritmo do Banqueiro ===");
+
+        int opcao = -1;
+        while (opcao != 0) {
+            System.out.println();
+            System.out.println("1 - Mostrar o estado (Alocação, Máximo, Necessidade e Disponível)");
+            System.out.println("2 - Verificar se o estado é seguro");
+            System.out.println("3 - Fazer um pedido de recursos");
+            System.out.println("4 - Executar os 3 pedidos de teste do exercício");
+            System.out.println("5 - Voltar aos dados do exercício 3.4.2");
+            System.out.println("0 - Sair");
+            System.out.print("Escolha: ");
+            opcao = lerNumero(teclado.nextLine());
+
+            switch (opcao) {
+                case 1:
+                    mostrarEstado();
+                    break;
+
+                case 2:
+                    System.out.println();
+                    verificarSeguro(true);
+                    break;
+
+                case 3:
+                    fazerPedido(teclado);
+                    break;
+
+                case 4:
+                    executarTestes();
+                    break;
+
+                case 5:
+                    carregarExercicio();
+                    System.out.println("Dados do exercício 3.4.2 restaurados.");
+                    break;
+
+                case 0:
+                    System.out.println("Fim.");
+                    break;
+
+                default:
+                    System.out.println("Opção inválida.");
+            }
+        }
     }
 }
