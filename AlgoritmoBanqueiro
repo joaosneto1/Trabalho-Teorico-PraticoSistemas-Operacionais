@@ -2,14 +2,15 @@ import java.util.Scanner;
 
 public class AlgoritmoBanqueiro {
 
-    static final int NP = 5;   
-    static final int NR = 3;   
+    static final int NP = 5; 
+    static final int NR = 3;  
 
     static int[] total = {10, 5, 7};                   
-    static int[][] alocacao = new int[NP][NR];         
-    static int[][] maximo = new int[NP][NR];         
-    static int[][] necessidade = new int[NP][NR];    
-    static int[] disponivel = new int[NR];            
+    static int[][] alocacao = new int[NP][NR];       
+    static int[][] maximo = new int[NP][NR];           
+    static int[][] necessidade = new int[NP][NR];     
+    static int[] disponivel = new int[NR];             
+
 
 
     static void carregarExercicio() {
@@ -24,6 +25,7 @@ public class AlgoritmoBanqueiro {
         recalcular();
     }
 
+
     static void recalcular() {
         for (int j = 0; j < NR; j++) {
             int soma = 0;
@@ -35,6 +37,7 @@ public class AlgoritmoBanqueiro {
         }
     }
 
+    // Vale se cada posição de a é menor ou igual à de b
     static boolean menorOuIgual(int[] a, int[] b) {
         for (int j = 0; j < NR; j++) {
             if (a[j] > b[j]) {
@@ -44,7 +47,7 @@ public class AlgoritmoBanqueiro {
         return true;
     }
 
-    // Transforma {3, 3, 2} em "3 3 2"
+
     static String texto(int[] v) {
         String s = "";
         for (int j = 0; j < NR; j++) {
@@ -56,7 +59,7 @@ public class AlgoritmoBanqueiro {
         return s;
     }
 
-
+  
 
     static void mostrarEstado() {
         System.out.println();
@@ -68,15 +71,14 @@ public class AlgoritmoBanqueiro {
         }
         System.out.println("Disponível (A B C): " + texto(disponivel));
     }
-
-
+    
 
     static boolean verificarSeguro(boolean mostrar) {
         int[] trabalho = disponivel.clone();   
         boolean[] terminou = new boolean[NP];
         String sequencia = "";
         int feitos = 0;
-        int inicio = 0;                        
+        int inicio = 0;                    
 
         if (mostrar) {
             System.out.println(String.format("%-6s %-18s %-9s %-13s %-18s",
@@ -84,6 +86,7 @@ public class AlgoritmoBanqueiro {
         }
 
         while (feitos < NP) {
+   
             int escolhido = -1;
             for (int k = 0; k < NP; k++) {
                 int i = (inicio + k) % NP;
@@ -94,8 +97,10 @@ public class AlgoritmoBanqueiro {
             }
 
             if (escolhido < 0) {
-                break;                          
+                break;                 
+                
             }
+
 
             String antes = texto(trabalho);
             for (int j = 0; j < NR; j++) {
@@ -135,13 +140,11 @@ public class AlgoritmoBanqueiro {
         }
         return seguro;
     }
-
- 
+    
     static void pedir(int p, int[] pedido) {
         System.out.println();
         System.out.println("P" + p + " pede (" + texto(pedido) + ")");
 
-        // 1) O pedido não pode passar do máximo que o processo declarou
         if (!menorOuIgual(pedido, necessidade[p])) {
             System.out.println("  Pedido <= Necessidade (" + texto(necessidade[p]) + ")? NÃO");
             System.out.println("  -> ERRO: o processo pediu mais do que declarou que precisaria.");
@@ -149,14 +152,12 @@ public class AlgoritmoBanqueiro {
         }
         System.out.println("  Pedido <= Necessidade (" + texto(necessidade[p]) + ")? sim");
 
-        // 2) Precisa haver recursos livres
         if (!menorOuIgual(pedido, disponivel)) {
             System.out.println("  Pedido <= Disponível (" + texto(disponivel) + ")? NÃO");
             System.out.println("  -> O processo ESPERA: não há recursos livres suficientes.");
             return;
         }
         System.out.println("  Pedido <= Disponível (" + texto(disponivel) + ")? sim");
-
 
         for (int j = 0; j < NR; j++) {
             alocacao[p][j] = alocacao[p][j] + pedido[j];
@@ -180,17 +181,16 @@ public class AlgoritmoBanqueiro {
         }
     }
 
-   
     static void executarTestes() {
         carregarExercicio();
         System.out.println();
         System.out.println("=== Testes com os dados do exercício 3.4.2 ===");
         pedir(1, new int[] {1, 0, 2});
-        pedir(4, new int[] {3, 3, 0});
+        pedir(4, new int[] {3, 3, 0}); 
         pedir(0, new int[] {0, 2, 0});
     }
 
-   
+
 
     static int lerNumero(String texto) {
         try {
@@ -199,7 +199,6 @@ public class AlgoritmoBanqueiro {
             return -1;
         }
     }
-
 
     static int[] converter(String texto) {
         String[] partes = texto.trim().split("[,\\s]+");
@@ -237,6 +236,8 @@ public class AlgoritmoBanqueiro {
 
         pedir(p, pedido);
     }
+
+
 
     public static void main(String[] args) {
         Scanner teclado = new Scanner(System.in);
